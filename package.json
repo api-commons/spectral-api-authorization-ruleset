@@ -1,7 +1,7 @@
 {
   "name": "@api-common/spectral-api-authorization-ruleset",
-  "version": "0.1.0",
-  "description": "A curated, owned, grounded Spectral ruleset for the API Authorization Profile — lint your OpenAPI and OAuth Authorization Server metadata against OAuth 2.1 / FAPI 2.0 at two tiers (normal/high). An API Commons tool.",
+  "version": "0.2.0",
+  "description": "A curated, owned, grounded Spectral ruleset for the API Authorization Profile — lint your OpenAPI OAuth Authorization Server metadata and OAuth Protected Resource metadata against OAuth 2.1 / FAPI 2.0 at a selectable tier (normal/high). An API Commons tool.",
   "type": "module",
   "license": "CC-BY-NC-SA-4.0 AND Apache-2.0",
   "author": "API Evangelist (https://apievangelist.com)",
@@ -25,22 +25,44 @@
     "governance",
     "openapi",
     "oauth-metadata",
+    "protected-resource-metadata",
+    "rfc9728",
     "linting",
     "api-commons"
   ],
   "main": "api-authorization-openapi.yaml",
   "exports": {
     "./openapi": "./api-authorization-openapi.yaml",
-    "./oauth-metadata": "./api-authorization-oauth-metadata.yaml"
+    "./openapi/normal": "./api-authorization-openapi-normal.yaml",
+    "./openapi/high": "./api-authorization-openapi-high.yaml",
+    "./oauth-metadata": "./api-authorization-oauth-metadata.yaml",
+    "./oauth-metadata/normal": "./api-authorization-oauth-metadata-normal.yaml",
+    "./oauth-metadata/high": "./api-authorization-oauth-metadata-high.yaml",
+    "./resource-metadata": "./api-authorization-resource-metadata.yaml",
+    "./resource-metadata/normal": "./api-authorization-resource-metadata-normal.yaml",
+    "./resource-metadata/high": "./api-authorization-resource-metadata-high.yaml"
   },
   "files": [
     "api-authorization-openapi.yaml",
+    "api-authorization-openapi-normal.yaml",
+    "api-authorization-openapi-high.yaml",
     "api-authorization-oauth-metadata.yaml",
+    "api-authorization-oauth-metadata-normal.yaml",
+    "api-authorization-oauth-metadata-high.yaml",
+    "api-authorization-resource-metadata.yaml",
+    "api-authorization-resource-metadata-normal.yaml",
+    "api-authorization-resource-metadata-high.yaml",
     "fixtures/openapi-clean.yaml",
     "fixtures/openapi-noncompliant.yaml",
     "fixtures/oauth-metadata-clean.json",
     "fixtures/oauth-metadata-noncompliant.json",
+    "fixtures/oauth-metadata-normal-tier.json",
+    "fixtures/oauth-metadata-high-tier.json",
+    "fixtures/resource-metadata-normal-tier.json",
+    "fixtures/resource-metadata-high-tier.json",
+    "fixtures/resource-metadata-noncompliant.json",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
@@ -51,6 +73,8 @@
     "lint:openapi:bad": "openlint lint fixtures/openapi-noncompliant.yaml -r api-authorization-openapi.yaml -f json",
     "lint:meta:clean": "openlint lint fixtures/oauth-metadata-clean.json -r api-authorization-oauth-metadata.yaml -f json",
     "lint:meta:bad": "openlint lint fixtures/oauth-metadata-noncompliant.json -r api-authorization-oauth-metadata.yaml -f json",
+    "lint:meta:normal-tier": "openlint lint fixtures/oauth-metadata-normal-tier.json -r api-authorization-oauth-metadata-normal.yaml -f json",
+    "lint:prm:high-tier": "openlint lint fixtures/resource-metadata-high-tier.json -r api-authorization-resource-metadata-high.yaml -f json",
     "test": "node scripts/test-ruleset.mjs"
   },
   "devDependencies": {

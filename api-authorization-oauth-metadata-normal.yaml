@@ -1,0 +1,191 @@
+# @api-common/spectral-api-authorization-ruleset — OAuth AS Metadata target, NORMAL tier
+#
+# Lints an OAuth 2.0 Authorization Server Metadata document (RFC 8414,
+# `/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`)
+# against the `normal` tier of the API Authorization Profile
+# (https://apicommons.org/api-authorization): RFC 9700 / OAuth 2.1 only.
+#
+#   openlint lint as-metadata.json -r api-authorization-oauth-metadata-normal.yaml
+#
+# Tier files for this target:
+#   api-authorization-oauth-metadata-normal.yaml  — this file (RFC 9700 / OAuth 2.1)
+#   api-authorization-oauth-metadata-high.yaml    — extends this file + FAPI 2.0
+#   api-authorization-oauth-metadata.yaml         — default; same as -high
+#
+# These rules carry NO `formats` so they run on the metadata JSON (which is not
+# an OpenAPI document). Do not point this file at an OpenAPI spec.
+# Built-in Spectral functions only.
+#
+# THE FLOOR: this checks what the AS ADVERTISES in its metadata, not its runtime
+# behavior. Design-time conformance is necessary, not sufficient.
+#
+# Provenance: RFC 8414 (AS Metadata), RFC 9700 (OAuth Security BCP), RFC 7636
+# (PKCE), RFC 9449 (DPoP), RFC 8705 (mTLS), RFC 8725 (JWT BCP), RFC 9864
+# (fully-specified JOSE algorithms), RFC 7009, RFC 7662.
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends: []
+
+rules:
+
+  authz-meta-issuer-https:
+    description: >-
+      AZ-META-1 / TLS-1 (normal). The metadata must declare an `issuer`, and it
+      must be an https:// URL. The issuer anchors every other value in the
+      document.
+    message: "API Authorization (AZ-META-1, normal): `issuer` must be present and use https://."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#az-meta-1
+    given: $
+    then:
+      - field: issuer
+        function: defined
+      - field: issuer
+        function: pattern
+        functionOptions:
+          match: "^https://"
+
+  authz-meta-endpoints-present:
+    description: >-
+      AZ-META-2 (normal). The AS should advertise `revocation_endpoint`
+      (RFC 7009) and `introspection_endpoint` (RFC 7662) so permissions can be
+      dynamically revoked and validated.
+    message: "API Authorization (AZ-META-2, normal): advertise `revocation_endpoint` and `introspection_endpoint`."
+    severity: warn
+    documentationUrl: https://apicommons.org/api-authorization#az-meta-2
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [revocation_endpoint, introspection_endpoint]
+
+  authz-meta-no-implicit-response-type:
+    description: >-
+      GRANT-1 (normal). `response_types_supported` must not include the
+      `token` response type (implicit). Front-channel token delivery leaks
+      tokens through history and logs.
+    message: "API Authorization (GRANT-1, normal): `response_types_supported` must not include a `token` (implicit) response type."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#grant-1
+    given: $.response_types_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            type: string
+            not:
+              pattern: "\\btoken\\b"
+
+  authz-meta-grant-no-password:
+    description: >-
+      GRANT-2 (normal). `grant_types_supported` must not include the `password`
+      grant, which is removed in OAuth 2.1.
+    message: "API Authorization (GRANT-2, normal): `grant_types_supported` must not include `password`."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#grant-2
+    given: $.grant_types_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            not:
+              const: password
+
+  authz-meta-no-none-alg:
+    description: >-
+      ALG-1 (normal). No advertised signing-algorithm list may include `none`.
+      The `none` algorithm disables signature verification entirely.
+    message: "API Authorization (ALG-1, normal): signing-algorithm lists must not include `none`."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#alg-1
+    given:
+      - $.id_token_signing_alg_values_supported
+      - $.token_endpoint_auth_signing_alg_values_supported
+      - $.request_object_signing_alg_values_supported
+      - $.introspection_signing_alg_values_supported
+      - $.userinfo_signing_alg_values_supported
+      - $.dpop_signing_alg_values_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            not:
+              const: none
+
+  authz-meta-pkce-supported:
+    description: >-
+      PKCE-1 (normal). The AS should support PKCE (RFC 7636) and advertise it in
+      `code_challenge_methods_supported`. At the high tier this is superseded by
+      `authz-meta-pkce-s256` (PKCE-2, S256 MUST).
+    message: "API Authorization (PKCE-1, normal): advertise PKCE support in `code_challenge_methods_supported` (use `S256`)."
+    severity: warn
+    documentationUrl: https://apicommons.org/api-authorization#pkce-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [code_challenge_methods_supported]
+          properties:
+            code_challenge_methods_supported:
+              type: array
+              minItems: 1
+
+  authz-meta-sender-constraining-supported:
+    description: >-
+      SC-2 (normal). The AS should support sender-constrained access tokens —
+      DPoP (`dpop_signing_alg_values_supported`, RFC 9449) or mTLS
+      certificate-bound tokens (RFC 8705). At the high tier this is superseded
+      by `authz-meta-sender-constraining` (SC-1, MUST).
+    message: "API Authorization (SC-2, normal): support sender-constrained tokens (advertise DPoP or mTLS-bound tokens)."
+    severity: warn
+    documentationUrl: https://apicommons.org/api-authorization#sc-2
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          anyOf:
+            - required: [dpop_signing_alg_values_supported]
+            - required: [tls_client_certificate_bound_access_tokens]
+              properties:
+                tls_client_certificate_bound_access_tokens:
+                  const: true
+
+  authz-meta-no-polymorphic-eddsa:
+    description: >-
+      ALG-3 (normal). RFC 9864 registers the fully-specified JOSE algorithm
+      identifiers `Ed25519` and `Ed448` and deprecates the polymorphic `EdDSA`
+      identifier, which does not say which curve is used. Advertise `Ed25519`
+      instead of `EdDSA`. This is a warning, not an error: RFC 9864 deprecates
+      rather than prohibits `EdDSA`, and existing clients may need a transition
+      period.
+    message: "API Authorization (ALG-3, normal): `EdDSA` is deprecated by RFC 9864; advertise the fully-specified `Ed25519` instead."
+    severity: warn
+    documentationUrl: https://apicommons.org/api-authorization#alg-3
+    given:
+      - $.id_token_signing_alg_values_supported
+      - $.token_endpoint_auth_signing_alg_values_supported
+      - $.request_object_signing_alg_values_supported
+      - $.introspection_signing_alg_values_supported
+      - $.userinfo_signing_alg_values_supported
+      - $.dpop_signing_alg_values_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            not:
+              const: EdDSA

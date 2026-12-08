@@ -1,0 +1,41 @@
+# @api-common/spectral-api-authorization-ruleset — Protected Resource Metadata target, HIGH tier
+#
+# RS-META-1 at the `high` tier: extends the normal-tier file and adds the
+# FAPI 2.0 sender-constraining requirement on the resource-server side. The API
+# must say it only accepts sender-constrained tokens — DPoP-bound
+# (`dpop_bound_access_tokens_required: true`, RFC 9728 §2 / RFC 9449) or
+# mTLS-bound (`tls_client_certificate_bound_access_tokens: true`, RFC 8705).
+#
+#   openlint lint resource-metadata.json -r api-authorization-resource-metadata-high.yaml
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends:
+  - ./api-authorization-resource-metadata-normal.yaml
+
+rules:
+
+  authz-prm-sender-constrained-required:
+    description: >-
+      RS-META-1 / SC-1 (high). At the high tier the resource server must reject
+      bearer-only tokens and say so: `dpop_bound_access_tokens_required: true`
+      (RFC 9728 §2) or `tls_client_certificate_bound_access_tokens: true`
+      (RFC 8705).
+    message: "API Authorization (RS-META-1, high): set `dpop_bound_access_tokens_required: true` (or `tls_client_certificate_bound_access_tokens: true`)."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#rs-meta-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          anyOf:
+            - required: [dpop_bound_access_tokens_required]
+              properties:
+                dpop_bound_access_tokens_required:
+                  const: true
+            - required: [tls_client_certificate_bound_access_tokens]
+              properties:
+                tls_client_certificate_bound_access_tokens:
+                  const: true

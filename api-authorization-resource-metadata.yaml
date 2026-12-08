@@ -1,0 +1,12 @@
+# @api-common/spectral-api-authorization-ruleset — Protected Resource Metadata target, DEFAULT
+#
+# The default entry point: the `high` tier (strict superset of `normal`), matching
+# the other two targets' defaults. Tier files:
+#
+#   api-authorization-resource-metadata-normal.yaml
+#   api-authorization-resource-metadata-high.yaml
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends:
+  - ./api-authorization-resource-metadata-high.yaml

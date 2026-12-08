@@ -1,0 +1,193 @@
+# @api-common/spectral-api-authorization-ruleset — OAuth AS Metadata target, HIGH tier
+#
+# The `high` tier of the API Authorization Profile
+# (https://apicommons.org/api-authorization): FAPI 2.0 Security Profile, with
+# the `normal` tier as its floor. This file EXTENDS the normal-tier file, so
+# every normal rule is defined once and inherited here; only the FAPI 2.0 rules
+# are added below.
+#
+#   openlint lint as-metadata.json -r api-authorization-oauth-metadata-high.yaml
+#
+# Two normal-tier SHOULD rules are switched off here because a stricter high-tier
+# MUST rule replaces them (so a gap is reported once, as an error):
+#   authz-meta-pkce-supported (PKCE-1)                -> authz-meta-pkce-s256 (PKCE-2)
+#   authz-meta-sender-constraining-supported (SC-2)   -> authz-meta-sender-constraining (SC-1)
+#
+# Allowed signing algorithms at this tier are asymmetric only (PS256, ES256 and
+# Ed25519 per RFC 9864); `none` and `HS*` are rejected; `EdDSA` warns (ALG-3).
+#
+# Provenance: FAPI 2.0 Security Profile, RFC 9449 (DPoP), RFC 8705 (mTLS),
+# RFC 9126 (PAR), RFC 7636 (PKCE), RFC 9207 (iss), RFC 8725 (JWT BCP),
+# RFC 9864 (fully-specified JOSE algorithms).
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends:
+  - ./api-authorization-oauth-metadata-normal.yaml
+
+rules:
+
+  # Superseded by stricter high-tier rules below.
+  authz-meta-pkce-supported: off
+  authz-meta-sender-constraining-supported: off
+
+  authz-meta-response-types-code-only:
+    description: >-
+      RESP-1 (high). At the high tier `response_types_supported` must be exactly
+      `["code"]` — the authorization code flow only, no hybrid or implicit
+      responses.
+    message: "API Authorization (RESP-1, high): `response_types_supported` must be `code` only."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#resp-1
+    given: $.response_types_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            const: code
+
+  authz-meta-iss-parameter:
+    description: >-
+      ISS-1 (high). The AS must support the authorization-response `iss`
+      parameter (RFC 9207) to defend against authorization-server mix-up
+      attacks.
+    message: "API Authorization (ISS-1, high): `authorization_response_iss_parameter_supported` must be true."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#iss-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [authorization_response_iss_parameter_supported]
+          properties:
+            authorization_response_iss_parameter_supported:
+              const: true
+
+  authz-meta-pkce-s256:
+    description: >-
+      PKCE-2 (high). `code_challenge_methods_supported` must include `S256`.
+      PKCE with S256 protects the authorization code against interception.
+    message: "API Authorization (PKCE-2, high): `code_challenge_methods_supported` must include `S256`."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#pkce-2
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [code_challenge_methods_supported]
+          properties:
+            code_challenge_methods_supported:
+              type: array
+              contains:
+                const: S256
+
+  authz-meta-client-auth-no-secret:
+    description: >-
+      CAUTH-2 (high). Shared-secret client authentication
+      (`client_secret_basic` / `client_secret_post`) must not be offered at the
+      token endpoint. Secrets are weak and leak.
+    message: "API Authorization (CAUTH-2, high): `token_endpoint_auth_methods_supported` must not include `client_secret_*`."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#cauth-2
+    given: $.token_endpoint_auth_methods_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            not:
+              pattern: "^client_secret_"
+
+  authz-meta-client-auth-strong:
+    description: >-
+      CAUTH-1 (high). The token endpoint must offer strong client
+      authentication — `private_key_jwt` (RFC 7523) or mTLS
+      (`tls_client_auth` / `self_signed_tls_client_auth`, RFC 8705).
+    message: "API Authorization (CAUTH-1, high): offer `private_key_jwt` or `tls_client_auth`/`self_signed_tls_client_auth`."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#cauth-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [token_endpoint_auth_methods_supported]
+          properties:
+            token_endpoint_auth_methods_supported:
+              type: array
+              contains:
+                enum: [private_key_jwt, tls_client_auth, self_signed_tls_client_auth]
+
+  authz-meta-sender-constraining:
+    description: >-
+      SC-1 (high). Access tokens must be sender-constrained. The AS must
+      advertise DPoP (`dpop_signing_alg_values_supported`, RFC 9449) or mTLS
+      certificate-bound tokens (`tls_client_certificate_bound_access_tokens:
+      true`, RFC 8705). Bearer-only is not acceptable at the high tier.
+    message: "API Authorization (SC-1, high): advertise DPoP (`dpop_signing_alg_values_supported`) or mTLS-bound tokens."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#sc-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          anyOf:
+            - required: [dpop_signing_alg_values_supported]
+            - required: [tls_client_certificate_bound_access_tokens]
+              properties:
+                tls_client_certificate_bound_access_tokens:
+                  const: true
+
+  authz-meta-par-required:
+    description: >-
+      PAR-1 (high). The AS must require Pushed Authorization Requests
+      (`require_pushed_authorization_requests: true`) and advertise the
+      `pushed_authorization_request_endpoint` (RFC 9126). PAR moves the
+      authorization request off the front channel.
+    message: "API Authorization (PAR-1, high): require PAR (`require_pushed_authorization_requests: true`) and advertise its endpoint."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#par-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [pushed_authorization_request_endpoint, require_pushed_authorization_requests]
+          properties:
+            require_pushed_authorization_requests:
+              const: true
+
+  authz-meta-asym-signing:
+    description: >-
+      ALG-2 (high). Advertised signing algorithms must be asymmetric; symmetric
+      HMAC (`HS*`) algorithms are not permitted at the high tier because they
+      rely on a shared secret.
+    message: "API Authorization (ALG-2, high): symmetric `HS*` signing algorithms are not permitted; use asymmetric (e.g. PS256, ES256, Ed25519)."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#alg-2
+    given:
+      - $.id_token_signing_alg_values_supported
+      - $.token_endpoint_auth_signing_alg_values_supported
+      - $.request_object_signing_alg_values_supported
+      - $.introspection_signing_alg_values_supported
+      - $.userinfo_signing_alg_values_supported
+      - $.dpop_signing_alg_values_supported
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          items:
+            not:
+              pattern: "^HS"

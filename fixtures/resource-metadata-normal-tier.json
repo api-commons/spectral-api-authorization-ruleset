@@ -1,0 +1,9 @@
+{
+  "resource": "https://api.benefits.example.gov",
+  "authorization_servers": ["https://auth.agency.example.gov"],
+  "scopes_supported": ["benefits.read", "benefits.submit"],
+  "bearer_methods_supported": ["header"],
+  "dpop_signing_alg_values_supported": ["PS256", "ES256"],
+  "resource_name": "Example Benefits API",
+  "resource_documentation": "https://developer.benefits.example.gov/docs"
+}

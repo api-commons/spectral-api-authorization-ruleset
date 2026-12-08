@@ -1,0 +1,15 @@
+# @api-common/spectral-api-authorization-ruleset — OpenAPI target, HIGH tier
+#
+# The `high` tier of the API Authorization Profile for OpenAPI documents. Every
+# OpenAPI-facing requirement in the profile is normal-tier (the FAPI 2.0 truth
+# lives in AS metadata and protected-resource metadata, not in OpenAPI), so this
+# file only extends the normal-tier file. It exists so every target has the same
+# three entry points (-normal, -high, default) and so future high-tier OpenAPI
+# rules have a home.
+#
+#   openlint lint openapi.yaml -r api-authorization-openapi-high.yaml
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends:
+  - ./api-authorization-openapi-normal.yaml

@@ -1,0 +1,6 @@
+{
+  "resource": "http://api.example.com",
+  "authorization_servers": [],
+  "bearer_methods_supported": ["header", "query"],
+  "dpop_bound_access_tokens_required": false
+}

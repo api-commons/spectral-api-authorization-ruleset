@@ -1,0 +1,96 @@
+# @api-common/spectral-api-authorization-ruleset — Protected Resource Metadata target, NORMAL tier
+#
+# Lints an OAuth 2.0 Protected Resource Metadata document (RFC 9728,
+# `/.well-known/oauth-protected-resource`) published by a resource server (the
+# API itself) against requirement RS-META-1 of the API Authorization Profile
+# (https://apicommons.org/api-authorization#rs-meta-1).
+#
+#   openlint lint resource-metadata.json -r api-authorization-resource-metadata-normal.yaml
+#
+# Tier files for this target:
+#   api-authorization-resource-metadata-normal.yaml  — this file
+#   api-authorization-resource-metadata-high.yaml    — extends this file + sender-constrained tokens required
+#   api-authorization-resource-metadata.yaml         — default; same as -high
+#
+# RS-META-1 is SHOULD publish at `normal` and MUST publish at `high`. Whether the
+# document exists is not lintable; these rules check that a published document
+# says what a client (or agent) needs to discover the whole path from the API:
+# its `resource` identifier, the authorization server(s) that issue its tokens,
+# and how tokens are presented. No `formats`: run it against the metadata JSON
+# only. Built-in Spectral functions only.
+#
+# Provenance: RFC 9728 (Protected Resource Metadata) §2, §3.3; RFC 6750 §2.3
+# (query-string tokens); RFC 9700 §4.3.2.
+#
+# License: Apache-2.0 — Copyright 2026 API Commons (Kin Lane).
+
+extends: []
+
+rules:
+
+  authz-prm-resource-https:
+    description: >-
+      RS-META-1 (normal). RFC 9728 makes `resource` REQUIRED; it is the
+      resource identifier clients use as the token audience. It must be an
+      https:// URL.
+    message: "API Authorization (RS-META-1, normal): `resource` must be present and use https://."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#rs-meta-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [resource]
+          properties:
+            resource:
+              type: string
+              pattern: "^https://"
+
+  authz-prm-authorization-servers:
+    description: >-
+      RS-META-1 (normal). The document must name at least one authorization
+      server issuer (`authorization_servers`, https://) so a client can find the
+      AS's RFC 8414 metadata from the API alone. RFC 9728 leaves this OPTIONAL;
+      the profile requires it because without it the document cannot be used
+      for discovery.
+    message: "API Authorization (RS-META-1, normal): `authorization_servers` must list at least one https:// issuer."
+    severity: error
+    documentationUrl: https://apicommons.org/api-authorization#rs-meta-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [authorization_servers]
+          properties:
+            authorization_servers:
+              type: array
+              minItems: 1
+              items:
+                type: string
+                pattern: "^https://"
+
+  authz-prm-bearer-methods:
+    description: >-
+      RS-META-1 (normal). The document should declare `bearer_methods_supported`
+      and must not offer the `query` method: access tokens in URLs leak through
+      logs, history and referrers (RFC 6750 §2.3; RFC 9700 §4.3.2). Use `header`.
+    message: "API Authorization (RS-META-1, normal): declare `bearer_methods_supported` (e.g. [\"header\"]) and do not offer `query`."
+    severity: warn
+    documentationUrl: https://apicommons.org/api-authorization#rs-meta-1
+    given: $
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          type: object
+          required: [bearer_methods_supported]
+          properties:
+            bearer_methods_supported:
+              type: array
+              items:
+                not:
+                  const: query

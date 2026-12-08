@@ -1,0 +1,12 @@
+{
+  "resource": "https://api.registers.example.gov",
+  "authorization_servers": ["https://auth.agency.example.gov"],
+  "scopes_supported": ["register.lookup", "register.update"],
+  "bearer_methods_supported": ["header"],
+  "dpop_signing_alg_values_supported": ["PS256", "ES256", "Ed25519"],
+  "dpop_bound_access_tokens_required": true,
+  "resource_signing_alg_values_supported": ["PS256", "ES256"],
+  "resource_name": "Example Register Lookup API",
+  "resource_documentation": "https://developer.registers.example.gov/docs",
+  "resource_policy_uri": "https://developer.registers.example.gov/terms"
+}

@@ -1,6 +1,6 @@
 # Spectral API Authorization Ruleset
 
-**A curated, owned, grounded [OpenLint](https://openlint.org) ruleset (also runs in [Spectral](https://github.com/stoplightio/spectral)) for the [API Authorization Profile](https://apicommons.org/api-authorization) — lint your API's authorization posture against OAuth 2.1 and FAPI 2.0 at two tiers, in one line.**
+**A curated, owned, grounded [OpenLint](https://openlint.org) ruleset (also runs in [Spectral](https://github.com/stoplightio/spectral)) for the [API Authorization Profile](https://apicommons.org/api-authorization) — lint your API's authorization posture against OAuth 2.1 and FAPI 2.0 at the tier you choose, in one line.**
 
 `@api-common/spectral-api-authorization-ruleset` turns "we use OAuth" into something you can **check on every commit**. It encodes a two-tier authorization profile — **`normal`** (grounded in [RFC 9700](https://datatracker.ietf.org/doc/html/rfc9700) / OAuth 2.1) and **`high`** ([FAPI 2.0](https://openid.net/specs/fapi-2_0-security-profile.html)) — as Spectral rules that use **built-in functions only** (no custom JavaScript), so it runs anywhere Spectral runs.
 
@@ -8,23 +8,49 @@ Why this exists: the standards for secure API authorization already exist — th
 
 One of the [API Commons tools](https://apicommons.org/tools/), alongside [Spectral OWASP Ruleset](https://github.com/api-commons/spectral-owasp-ruleset), [Spectral Reporter](https://reporter.apicommons.org), [API Validator](https://validator.apicommons.org), and [Ruleset Commons](https://rulesets.apicommons.org).
 
-## Two lint targets, because the posture lives in two artifacts
+## Three lint targets, because the posture lives in three artifacts
 
-An OpenAPI document can't carry the whole story. The FAPI-specific truth — DPoP, PAR, client-authentication methods, PKCE — lives in the authorization server's own metadata. So this package ships **two rulesets**, and you run each against the artifact it applies to:
+An OpenAPI document can't carry the whole story. The FAPI-specific truth (DPoP, PAR, client-authentication methods, PKCE) lives in the authorization server's own metadata, and the API's side of the contract (which AS issues its tokens, whether it demands sender-constrained tokens) lives in its protected-resource metadata. So this package ships **three targets**, and you run each against the artifact it applies to:
 
-| Ruleset | Lint this artifact | Checks |
+| Target | Lint this artifact | Checks |
 |---|---|---|
-| `api-authorization-openapi.yaml` | your **OpenAPI** (3.x) | security scheme contract, global/operation `security`, declared scopes, transport, and the shape of OAuth flows (bans `implicit`/`password`) |
-| `api-authorization-oauth-metadata.yaml` | your **OAuth AS metadata** ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414) `/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`) | client auth (`private_key_jwt`/mTLS), sender-constraining (DPoP/mTLS), PAR, PKCE `S256`, response types, the mix-up `iss` parameter, signing algorithms, endpoint discovery |
+| `api-authorization-openapi*.yaml` | your **OpenAPI** (3.x) | security scheme contract, global/operation `security`, declared scopes, transport, and the shape of OAuth flows (bans `implicit`/`password`) |
+| `api-authorization-oauth-metadata*.yaml` | your **OAuth AS metadata** ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414) `/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`) | client auth (`private_key_jwt`/mTLS), sender-constraining (DPoP/mTLS), PAR, PKCE, response types, the mix-up `iss` parameter, signing algorithms (incl. `Ed25519` per [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864)), endpoint discovery |
+| `api-authorization-resource-metadata*.yaml` | your API's **Protected Resource Metadata** ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) `/.well-known/oauth-protected-resource`) | `resource`, `authorization_servers`, `bearer_methods_supported` (no `query`); at `high`, `dpop_bound_access_tokens_required` |
+
+## Pick a tier
+
+Every target has three entry rulesets. Pick the one that matches the tier your API is classified at:
+
+| Tier | OpenAPI | AS metadata | Protected resource metadata |
+|---|---|---|---|
+| **`normal`** (RFC 9700 / OAuth 2.1) | `api-authorization-openapi-normal.yaml` | `api-authorization-oauth-metadata-normal.yaml` | `api-authorization-resource-metadata-normal.yaml` |
+| **`high`** (FAPI 2.0, `normal` as floor) | `api-authorization-openapi-high.yaml` | `api-authorization-oauth-metadata-high.yaml` | `api-authorization-resource-metadata-high.yaml` |
+| default (= `high`) | `api-authorization-openapi.yaml` | `api-authorization-oauth-metadata.yaml` | `api-authorization-resource-metadata.yaml` |
+
+The un-suffixed default files are the `high` tier, which is what they enforced in 0.1.0, so existing users see no loosening. Each `-high` file `extends` its `-normal` file, so every rule is defined once.
 
 ```sh
-# lint your OpenAPI
-openlint lint openapi.yaml -r api-authorization-openapi.yaml
+# a normal-tier API
+openlint lint openapi.yaml       -r api-authorization-openapi-normal.yaml
+openlint lint as-metadata.json   -r api-authorization-oauth-metadata-normal.yaml
+openlint lint resource-meta.json -r api-authorization-resource-metadata-normal.yaml
 
-# lint your authorization server metadata
-curl -s https://as.example.gov/.well-known/openid-configuration -o as-metadata.json
-openlint lint as-metadata.json -r api-authorization-oauth-metadata.yaml
+# a high-tier API (FAPI 2.0)
+curl -s https://as.example.gov/.well-known/oauth-authorization-server -o as-metadata.json
+curl -s https://api.example.gov/.well-known/oauth-protected-resource -o resource-meta.json
+openlint lint as-metadata.json   -r api-authorization-oauth-metadata-high.yaml
+openlint lint resource-meta.json -r api-authorization-resource-metadata-high.yaml
 ```
+
+From npm, extend by package path:
+
+```yaml
+extends:
+  - "@api-common/spectral-api-authorization-ruleset/api-authorization-oauth-metadata-normal.yaml"
+```
+
+The package `exports` also map `./openapi`, `./oauth-metadata`, `./resource-metadata` and each with `/normal` or `/high`.
 
 Adopt by reference from [ruleset-commons](https://rulesets.apicommons.org) or npm and inherit updates instead of forking a frozen copy.
 
@@ -34,21 +60,9 @@ Static conformance to this profile is **necessary, not sufficient**. Linting che
 
 ## Tiers
 
-Every rule is tagged `normal` or `high` in its description. `high` is a strict superset — every `normal` requirement also applies at `high`. The `high`-only rules are the FAPI-grade ones: code-only response types, the mix-up `iss` parameter, PKCE `S256`, strong client authentication, sender-constraining, PAR, and asymmetric-only signing. Run the full ruleset for a `high`-assurance API; for a `normal`-tier API, disable the `high` rules via a thin extending ruleset:
+Every rule is tagged `normal` or `high` in its description, matching the requirement's tier in [`profile.json`](https://github.com/api-commons/api-authorization/blob/master/profile.json). `high` is a strict superset. Two normal-tier SHOULD rules are switched off in the `-high` files because a stricter MUST rule replaces them, so a gap is reported once, as an error: `authz-meta-pkce-supported` (PKCE-1) gives way to `authz-meta-pkce-s256` (PKCE-2), and `authz-meta-sender-constraining-supported` (SC-2) to `authz-meta-sender-constraining` (SC-1).
 
-```yaml
-# api-authorization-normal.yaml
-extends: ["./api-authorization-oauth-metadata.yaml"]
-rules:
-  authz-meta-response-types-code-only: off
-  authz-meta-iss-parameter: off
-  authz-meta-pkce-s256: off
-  authz-meta-client-auth-no-secret: off
-  authz-meta-client-auth-strong: off
-  authz-meta-sender-constraining: off
-  authz-meta-par-required: off
-  authz-meta-asym-signing: off
-```
+**Algorithms.** `none` is an error at every tier; `HS*` is an error at `high`. `Ed25519`, the fully-specified identifier from [RFC 9864](https://www.rfc-editor.org/rfc/rfc9864), is accepted alongside PS256/ES256. The polymorphic `EdDSA` identifier, which RFC 9864 deprecates, is a **warning** (`authz-meta-no-polymorphic-eddsa`, ALG-3): deprecated, not prohibited, so existing clients can transition.
 
 ## Grounded, owned rules
 
@@ -62,19 +76,21 @@ Every rule carries its provenance, modelling what a governance rule *should* loo
 
 ### Rules
 
-**OpenAPI target** — `authz-transport-https-servers`, `authz-security-schemes-defined`, `authz-global-security-defined`, `authz-grant-no-implicit`, `authz-grant-no-password`, `authz-grant-types-allowed`, `authz-oauth2-https-urls`, `authz-oauth2-scopes-defined`.
+**OpenAPI target** (all `normal`) — `authz-transport-https-servers`, `authz-security-schemes-defined`, `authz-global-security-defined`, `authz-grant-no-implicit`, `authz-grant-no-password`, `authz-grant-types-allowed`, `authz-oauth2-https-urls`, `authz-oauth2-scopes-defined`.
 
-**OAuth AS Metadata target** — `authz-meta-issuer-https`, `authz-meta-endpoints-present`, `authz-meta-no-implicit-response-type`, `authz-meta-grant-no-password`, `authz-meta-response-types-code-only`, `authz-meta-iss-parameter`, `authz-meta-pkce-s256`, `authz-meta-client-auth-no-secret`, `authz-meta-client-auth-strong`, `authz-meta-sender-constraining`, `authz-meta-par-required`, `authz-meta-no-none-alg`, `authz-meta-asym-signing`.
+**OAuth AS Metadata target** — `normal`: `authz-meta-issuer-https`, `authz-meta-endpoints-present`, `authz-meta-no-implicit-response-type`, `authz-meta-grant-no-password`, `authz-meta-no-none-alg`, `authz-meta-pkce-supported`, `authz-meta-sender-constraining-supported`, `authz-meta-no-polymorphic-eddsa`. `high`: `authz-meta-response-types-code-only`, `authz-meta-iss-parameter`, `authz-meta-pkce-s256`, `authz-meta-client-auth-no-secret`, `authz-meta-client-auth-strong`, `authz-meta-sender-constraining`, `authz-meta-par-required`, `authz-meta-asym-signing`.
+
+**Protected Resource Metadata target** — `normal`: `authz-prm-resource-https`, `authz-prm-authorization-servers`, `authz-prm-bearer-methods`. `high`: `authz-prm-sender-constrained-required`.
 
 See [the profile](https://apicommons.org/api-authorization) for each requirement's grounding clause (RFC / FAPI section).
 
 ## Provenance
 
-RFC 9700 (OAuth 2.0 Security BCP), OAuth 2.1 (`draft-ietf-oauth-v2-1`), FAPI 2.0 Security Profile, RFC 8414 (AS Metadata), RFC 9449 (DPoP), RFC 8705 (mTLS), RFC 9126 (PAR), RFC 7636 (PKCE), RFC 9207 (`iss`), RFC 8725 (JWT BCP). Generalized from the German federal *Föderale API-Autorisierungsinfrastruktur*.
+RFC 9700 (OAuth 2.0 Security BCP), OAuth 2.1 (`draft-ietf-oauth-v2-1`), FAPI 2.0 Security Profile, RFC 8414 (AS Metadata), RFC 9449 (DPoP), RFC 8705 (mTLS), RFC 9126 (PAR), RFC 7636 (PKCE), RFC 9207 (`iss`), RFC 8725 (JWT BCP), RFC 9728 (Protected Resource Metadata), RFC 9864 (fully-specified JOSE algorithms). Generalized from the German federal *Föderale API-Autorisierungsinfrastruktur*.
 
 ## Test
 
-`npm test` lints the noncompliant + clean fixtures for both targets and asserts every expected rule fires on the noncompliant fixtures, the clean fixtures are silent, and no rule throws.
+`npm test` lints fixtures for all three targets at every entry ruleset and asserts the exact set of rules that fire: noncompliant fixtures fire every expected rule and nothing else, clean fixtures are silent, a normal-tier document passes `-normal` and fails `-high` only on high-tier rules, a high-tier document passes both, and no rule throws. The tier fixtures are copies of the examples in [api-authorization/examples](https://github.com/api-commons/api-authorization/tree/master/examples). See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
